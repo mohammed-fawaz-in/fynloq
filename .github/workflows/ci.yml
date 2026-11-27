@@ -1,0 +1,33 @@
+# Free CI: runs every test (including the database ones) against a real MySQL on each push.
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: fynloq_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: fynloq_test
+      JWT_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+      BCRYPT_ROUNDS: '4'
+      RUN_DB_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm run migrate
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
